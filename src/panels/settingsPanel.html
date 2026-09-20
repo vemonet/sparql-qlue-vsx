@@ -873,10 +873,12 @@
           const qSection = document.createElement('div');
           qSection.innerHTML = `<div class="endpoint-subsection-title">Completion &amp; Hover Queries</div>
           <p class="section-hint">These SPARQL queries are sent to the endpoint to power autocompletion and hover info.
-            They use <a href="https://jinja.palletsprojects.com/en/stable/templates/" target="_blank">Jinja2 template syntax</a>
+            They use <a href="https://docs.qlue-ls.com/05_completion_queries/" target="_blank">Tera template syntax</a>
             — variables like <code>{{ search_term }}</code>, <code>{{ context }}</code>, and <code>{{ local_context }}</code>
-            are filled in automatically at runtime. Results must be bound to <code>?qlue_ls_entity</code> (required),
-            <code>?qlue_ls_label</code> (optional display name), and <code>?qlue_ls_score</code> or <code>?qlue_ls_count</code> (optional ranking).</p>`;
+            are filled in automatically at runtime. Results must be bound to <code>?qls_entity</code> (required),
+            <code>?qls_label</code> (optional display name), and <code>?qls_count</code> (optional ranking).
+            Bind <code>?qls_description</code> for a description and <code>?qls_alias</code> for a matching alternative name.
+            Return one row per entity. Hover queries return <code>?qls_label</code>.</p>`;
           const queriesContainer = document.createElement('div');
           qSection.appendChild(queriesContainer);
 

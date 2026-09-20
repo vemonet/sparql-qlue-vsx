@@ -194,112 +194,112 @@ export const DEFAULT_ENDPOINTS: string[] = [
 export const DEFAULT_COMPLETION_QUERIES: Record<string, string> = {
   subjectCompletion: `{% include "prefix_declarations" %}
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?qlue_ls_entity (SAMPLE(?label) AS ?qlue_ls_label) (SAMPLE(?comment) AS ?qlue_ls_alias) WHERE {
-  ?qlue_ls_entity a ?type ; rdfs:label ?label .
-  OPTIONAL { ?qlue_ls_entity rdfs:comment ?comment }
+SELECT ?qls_entity (SAMPLE(?label) AS ?qls_label) (SAMPLE(?comment) AS ?qls_description) (COUNT(?qls_entity) AS ?qls_count) WHERE {
+  ?qls_entity a ?type ; rdfs:label ?label .
+  OPTIONAL { ?qls_entity rdfs:comment ?comment }
   {% if search_term_uncompressed %}
-  FILTER (REGEX(STR(?qlue_ls_entity), "^{{ search_term_uncompressed }}"))
+  FILTER (REGEX(STR(?qls_entity), "^{{ search_term_uncompressed }}"))
   {% elif search_term %}
   FILTER REGEX(?label, "^{{ search_term }}")
   {% endif %}
-} GROUP BY ?qlue_ls_entity ORDER BY DESC(COUNT(?qlue_ls_entity))
+} GROUP BY ?qls_entity ORDER BY DESC(?qls_count)
 LIMIT {{ limit }} OFFSET {{ offset }}`,
 
   predicateCompletionContextInsensitive: `{% include "prefix_declarations" %}
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?qlue_ls_entity (SAMPLE(?label) AS ?qlue_ls_label) (SAMPLE(?alias) AS ?qlue_ls_alias) ?qlue_ls_score WHERE {
-  { SELECT ?qlue_ls_entity (COUNT(?qlue_ls_entity) AS ?qlue_ls_score) WHERE
+SELECT ?qls_entity (SAMPLE(?label) AS ?qls_label) (SAMPLE(?alias) AS ?qls_description) ?qls_count WHERE {
+  { SELECT ?qls_entity (COUNT(?qls_entity) AS ?qls_count) WHERE
     {
       {{ local_context }}
-    } GROUP BY ?qlue_ls_entity
+    } GROUP BY ?qls_entity
   }
   {% if search_term_uncompressed %}
-  FILTER (REGEX(STR(?qlue_ls_entity), "^{{ search_term_uncompressed }}"))
+  FILTER (REGEX(STR(?qls_entity), "^{{ search_term_uncompressed }}"))
   {% elif search_term %}
-  FILTER REGEX(STR(?qlue_ls_entity), "{{ search_term }}", "i")
+  FILTER REGEX(STR(?qls_entity), "{{ search_term }}", "i")
   {% endif %}
-  OPTIONAL { ?qlue_ls_entity rdfs:label ?label }
-  OPTIONAL { ?qlue_ls_entity rdfs:comment ?alias }
-} GROUP BY ?qlue_ls_entity ?qlue_ls_score ORDER BY DESC(?qlue_ls_score)
+  OPTIONAL { ?qls_entity rdfs:label ?label }
+  OPTIONAL { ?qls_entity rdfs:comment ?alias }
+} GROUP BY ?qls_entity ?qls_count ORDER BY DESC(?qls_count)
 LIMIT {{ limit }} OFFSET {{ offset }}`,
 
   predicateCompletionContextSensitive: `{% include "prefix_declarations" %}
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?qlue_ls_entity (SAMPLE(?qlue_ls_label_or_null) AS ?qlue_ls_label) (SAMPLE(?alias) AS ?qlue_ls_alias) ?qlue_ls_score WHERE {
+SELECT ?qls_entity (SAMPLE(?qls_label_or_null) AS ?qls_label) (SAMPLE(?alias) AS ?qls_description) ?qls_count WHERE {
   {
-    SELECT ?qlue_ls_entity (
+    SELECT ?qls_entity (
       {% if subject is variable and context %}
       COUNT(DISTINCT {{ subject }})
       {% else %}
-      COUNT(?qlue_ls_entity)
+      COUNT(?qls_entity)
       {% endif %}
-      AS ?qlue_ls_score) WHERE {
+      AS ?qls_count) WHERE {
       {% if subject is variable and context %}
       {{ context }} {{ local_context }}
       {% else %}
       {{ local_context }}
       {% endif %}
-    } GROUP BY ?qlue_ls_entity
+    } GROUP BY ?qls_entity
   }
-  OPTIONAL { ?qlue_ls_entity rdfs:label ?qlue_ls_label_or_null }
-  BIND (COALESCE(?qlue_ls_label_or_null, STR(?qlue_ls_entity)) AS ?label)
-  OPTIONAL { ?qlue_ls_entity rdfs:comment ?alias }
+  OPTIONAL { ?qls_entity rdfs:label ?qls_label_or_null }
+  BIND (COALESCE(?qls_label_or_null, STR(?qls_entity)) AS ?label)
+  OPTIONAL { ?qls_entity rdfs:comment ?alias }
   {% if search_term_uncompressed %}
-  FILTER (REGEX(STR(?qlue_ls_entity), "^{{ search_term_uncompressed }}"))
+  FILTER (REGEX(STR(?qls_entity), "^{{ search_term_uncompressed }}"))
   {% elif search_term %}
   FILTER REGEX(STR(?label), "{{ search_term }}", "i")
   {% endif %}
-} GROUP BY ?qlue_ls_entity ?qlue_ls_score ORDER BY DESC(?qlue_ls_score)
+} GROUP BY ?qls_entity ?qls_count ORDER BY DESC(?qls_count)
 LIMIT {{ limit }} OFFSET {{ offset }}`,
 
   objectCompletionContextInsensitive: `{% include "prefix_declarations" %}
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?qlue_ls_entity (SAMPLE(?name) AS ?qlue_ls_label) (SAMPLE(?alias) AS ?qlue_ls_alias) ?qlue_ls_count WHERE {
+SELECT ?qls_entity (SAMPLE(?name) AS ?qls_label) (SAMPLE(?alias) AS ?qls_description) ?qls_count WHERE {
   {
-    SELECT ?qlue_ls_entity (COUNT(?qlue_ls_entity) AS ?qlue_ls_count) WHERE {
+    SELECT ?qls_entity (COUNT(?qls_entity) AS ?qls_count) WHERE {
       {{ local_context }}
-    } GROUP BY ?qlue_ls_entity
+    } GROUP BY ?qls_entity
   }
-  OPTIONAL { ?qlue_ls_entity rdfs:label ?label }
-  OPTIONAL { ?qlue_ls_entity rdfs:comment ?alias }
-  BIND(COALESCE(?label, STR(?qlue_ls_entity)) AS ?name)
+  OPTIONAL { ?qls_entity rdfs:label ?label }
+  OPTIONAL { ?qls_entity rdfs:comment ?alias }
+  BIND(COALESCE(?label, STR(?qls_entity)) AS ?name)
   {% if search_term_uncompressed %}
-  FILTER (REGEX(STR(?qlue_ls_entity), "^{{ search_term_uncompressed }}"))
+  FILTER (REGEX(STR(?qls_entity), "^{{ search_term_uncompressed }}"))
   {% elif search_term %}
   FILTER REGEX(?name, "^{{ search_term }}")
   {% endif %}
-} GROUP BY ?qlue_ls_entity ?qlue_ls_count ORDER BY DESC(?qlue_ls_count)
+} GROUP BY ?qls_entity ?qls_count ORDER BY DESC(?qls_count)
 LIMIT {{ limit }} OFFSET {{ offset }}`,
 
   objectCompletionContextSensitive: `{% include "prefix_declarations" %}
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?qlue_ls_entity (SAMPLE(?name) AS ?qlue_ls_label) (SAMPLE(?alias) AS ?qlue_ls_alias) ?qlue_ls_count WHERE {
+SELECT ?qls_entity (SAMPLE(?name) AS ?qls_label) (SAMPLE(?alias) AS ?qls_description) ?qls_count WHERE {
   {
-    SELECT ?qlue_ls_entity (COUNT(?qlue_ls_entity) AS ?qlue_ls_count) WHERE {
+    SELECT ?qls_entity (COUNT(?qls_entity) AS ?qls_count) WHERE {
       {{ context }} {{ local_context }} .
-    } GROUP BY ?qlue_ls_entity
+    } GROUP BY ?qls_entity
   }
-  OPTIONAL { ?qlue_ls_entity rdfs:label ?label }
-  OPTIONAL { ?qlue_ls_entity rdfs:comment ?alias }
-  BIND(COALESCE(?label, STR(?qlue_ls_entity)) AS ?name)
+  OPTIONAL { ?qls_entity rdfs:label ?label }
+  OPTIONAL { ?qls_entity rdfs:comment ?alias }
+  BIND(COALESCE(?label, STR(?qls_entity)) AS ?name)
   {% if search_term_uncompressed %}
-  FILTER (REGEX(STR(?qlue_ls_entity), "^{{ search_term_uncompressed }}"))
+  FILTER (REGEX(STR(?qls_entity), "^{{ search_term_uncompressed }}"))
   {% elif search_term %}
   FILTER REGEX(?name, "^{{ search_term }}")
   {% endif %}
-} GROUP BY ?qlue_ls_entity ?qlue_ls_count ORDER BY DESC(?qlue_ls_count)
+} GROUP BY ?qls_entity ?qls_count ORDER BY DESC(?qls_count)
 LIMIT {{ limit }} OFFSET {{ offset }}`,
 
   hover: `{% include "prefix_declarations" %}
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?qlue_ls_label WHERE {
+SELECT ?qls_label WHERE {
   OPTIONAL { {{ entity }} rdfs:label ?label }
   OPTIONAL { {{ entity }} rdfs:comment ?comment }
   BIND (
     IF(BOUND(?label) && BOUND(?comment),
       CONCAT(STR(?label), ": ", STR(?comment)),
       COALESCE(STR(?label), STR(?comment), STR({{ entity }}))
-    ) AS ?qlue_ls_label
+    ) AS ?qls_label
   )
 } LIMIT 1`,
 };

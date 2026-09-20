@@ -446,7 +446,7 @@
     "@zazuko/yasr": "^4.6.1",
     "jsonld": "^9.0.0",
     "oxigraph": "^0.5.8",
-    "qlue-ls": "^2.8.0",
+    "qlue-ls": "^3.10.0",
     "vscode-languageclient": "^9.0.1",
     "vscode-languageserver-protocol": "^3.17.5",
     "yasgui-geo-tg": "^1.1.2"
