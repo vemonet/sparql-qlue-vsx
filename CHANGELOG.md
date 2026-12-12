@@ -1,5 +1,23 @@
 # 📜 Changelog
 
+## [0.0.11](https://github.com/vemonet/sparql-qlue-vsx/compare/v0.0.10..v0.0.11) - 2026-12-12
+
+### ⚙️ Continuous Integration
+
+- Update github actions versions - ([6e9c205](https://github.com/vemonet/sparql-qlue-vsx/commit/6e9c205dd9747ef64847d62d780722b00661eaba))
+
+### 🐛 Bug Fixes
+
+- Explain hover and completion failures, reset stale endpoint in query panel - ([0cacd11](https://github.com/vemonet/sparql-qlue-vsx/commit/0cacd11bda5abd590c8c54e8015205a4c8a9d053))
+- Make the default completion queries work across the default endpoints - ([4f6c5b4](https://github.com/vemonet/sparql-qlue-vsx/commit/4f6c5b4d45e413b84def4021e2253c2b8715d31b))
+- Stop re-registering an unchanged backend with the language server - ([9522a1d](https://github.com/vemonet/sparql-qlue-vsx/commit/9522a1d006bf6052c25055faf10ed99256344e25))
+
+### 🛠️ Miscellaneous Tasks
+
+- Upgrade qlue-ls to 3.10.0 - ([47ef9b5](https://github.com/vemonet/sparql-qlue-vsx/commit/47ef9b5ceae9853edd1716ea5c8354f237b32618))
+- Upgrade qlue-ls to 3.13.1 - ([22bdc14](https://github.com/vemonet/sparql-qlue-vsx/commit/22bdc140aeea5d2c8032271082a86adbb8f231a8))
+- Update gitignore - ([ec8e8d1](https://github.com/vemonet/sparql-qlue-vsx/commit/ec8e8d1184fdedddfe085bad8bdf986cc7d2980b))
+
 ## [0.0.10](https://github.com/vemonet/sparql-qlue-vsx/compare/v0.0.9..v0.0.10) - 2026-05-31
 
 ### ⛰️ Features
