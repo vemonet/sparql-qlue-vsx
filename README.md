@@ -2,7 +2,7 @@
 
 A Visual Studio Code extension that provides support for the [SPARQL](https://www.w3.org/TR/sparql12-query/) query language (`.rq`, `.sparql` files):
 
-- **[Qlue-ls](https://github.com/IoannisNezis/Qlue-ls)** language server developed by [Ioannis Nezis](https://github.com/IoannisNezis/)
+- **[Qlue-ls](https://github.com/qlever-dev/qlue-ls)** language server developed by [Ioannis Nezis](https://github.com/IoannisNezis/)
   - **Language intelligence**: relevant autocomplete, diagnostics, hover info
   - **Query quality**: formatting, refactoring, code actions
   - **Configurable**: queries used for completion, formatting behavior, etc
@@ -30,7 +30,7 @@ Completion and hover requires a target endpoint URL (a `Backend` for Qlue-ls). I
 
 ### Qlue-ls Language Server
 
-This extension uses the [Qlue-ls](https://github.com/IoannisNezis/Qlue-ls) language server compiled to WebAssembly, running in-process.
+This extension uses the [Qlue-ls](https://github.com/qlever-dev/qlue-ls) language server compiled to WebAssembly, running in-process.
 
 - **Context-aware autocomplete**: suggests subjects, predicates, and objects based on the SPARQL endpoint content and the current query context, by running a SPARQL query to explore available options
 - **Hover information**: shows labels and descriptions for IRIs by querying the endpoint

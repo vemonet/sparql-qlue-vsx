@@ -198,7 +198,7 @@ export class SparqlLanguageServer {
     await this._client.sendNotification('qlueLs/changeSettings', settings);
   }
 
-  // NOTE: all available commands at https://github.com/IoannisNezis/Qlue-ls/blob/main/docs/docs/07_lsp_extensions.md
+  // NOTE: all available commands at https://github.com/qlever-dev/qlue-ls https://github.com/qlever-dev/qlue-ls/blob/main/docs/docs/07_lsp_extensions.md
   // qlueLs/listBackends
 }
 
