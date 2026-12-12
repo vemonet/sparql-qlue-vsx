@@ -6,7 +6,7 @@ import { type BackendConfig } from './state';
 /** Language client that runs qlue-ls WASM inline using a custom message transport.
  * Using the /browser subpackages works in both Node.js and browser environments
  * since we provide our own transport (no Node streams / child processes needed). */
-class WasmLanguageClient extends BaseLanguageClient {
+export class WasmLanguageClient extends BaseLanguageClient {
   private readonly _createTransports: () => Promise<MessageTransports>;
 
   constructor(
@@ -21,6 +21,27 @@ class WasmLanguageClient extends BaseLanguageClient {
 
   protected createMessageTransports(_encoding: string): Promise<MessageTransports> {
     return this._createTransports();
+  }
+
+  override error(message: string, data?: unknown, showNotification: boolean | 'force' = true): void {
+    // The client displays only the summary in notifications; keep the original error as log data.
+    const request = /^Request (textDocument\/hover|textDocument\/completion|completionItem\/resolve) failed\.$/.exec(
+      message,
+    );
+    if (request) {
+      const feature = request[1] === 'textDocument/hover' ? 'hover' : 'completion';
+      const detail = data instanceof Error ? data.message : String(data ?? 'Unknown error');
+      if (detail === 'Hover is currently only supported for Query operations') {
+        message = 'SPARQL hover is not supported in UPDATE operations such as DELETE/INSERT by Qlue-ls.';
+      } else if (/could not determine backend/i.test(detail)) {
+        message = `SPARQL ${feature}: no endpoint could be resolved for this location. Add a "#+ endpoint: <url>" comment, configure endpoint.txt, or select an endpoint in the query panel and execute the query.`;
+      } else if (/^(hover|completion) query failed\.?$/i.test(detail)) {
+        message = `SPARQL ${feature}: the endpoint lookup query failed. The server did not provide a more specific cause. Check the endpoint URL and availability; see the language server output for details.`;
+      } else {
+        message = `SPARQL ${feature} failed: ${detail}`;
+      }
+    }
+    super.error(message, data, showNotification);
   }
 }
 
@@ -78,7 +99,7 @@ export class SparqlLanguageServer {
       {
         documentSelector: [{ language: 'sparql' }],
         middleware: {
-          // NOTE: avoid error notifs for every completion/hover requests, often unjustified
+          // The client has already reported failures; return no result to the editor.
           provideCompletionItem: async (document, position, context, token, next) => {
             try {
               const result = await next(document, position, context, token);
