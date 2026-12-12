@@ -9,7 +9,7 @@ import {
   ResponseError,
   LSPErrorCodes,
 } from 'vscode-languageserver-protocol';
-import { WasmLanguageClient } from '../languageServer';
+import { SparqlLanguageServer, WasmLanguageClient } from '../languageServer';
 
 suite('Language client passive request failures', () => {
   let client: WasmLanguageClient;
@@ -73,5 +73,44 @@ suite('Language client passive request failures', () => {
     assert.strictEqual(client.handleFailedRequest(HoverRequest.type, source.token, error, null), null);
     assert.deepStrictEqual(reports, []);
     source.dispose();
+  });
+});
+
+suite('Language server backend registration', () => {
+  let sent: string[];
+  let server: SparqlLanguageServer;
+  const config = { prefixMap: { rdfs: 'http://www.w3.org/2000/01/rdf-schema#' }, queries: { hover: 'SELECT 1' } };
+
+  setup(() => {
+    sent = [];
+    server = new SparqlLanguageServer();
+    // Replace the client by a recorder, and mark the server as started
+    Object.assign(server, {
+      _ready: true,
+      _client: {
+        sendRequest: async (method: string) => sent.push(method),
+        sendNotification: async (method: string) => sent.push(method),
+      },
+    });
+  });
+
+  test('registers a backend once while its config is unchanged', async () => {
+    await server.useBackend('https://a.example/sparql', config);
+    await server.useBackend('https://a.example/sparql', { ...config });
+    assert.deepStrictEqual(sent, ['qlueLs/addBackend', 'qlueLs/updateDefaultBackend']);
+  });
+
+  test('registers again when the config changes', async () => {
+    await server.useBackend('https://a.example/sparql', config);
+    await server.useBackend('https://a.example/sparql', { ...config, queries: { hover: 'SELECT 2' } });
+    assert.strictEqual(sent.filter((m) => m === 'qlueLs/addBackend').length, 2);
+  });
+
+  test('only switches the default backend when going back to a known endpoint', async () => {
+    await server.useBackend('https://a.example/sparql', config);
+    await server.useBackend('https://b.example/sparql', config);
+    sent = [];
+    await server.useBackend('https://a.example/sparql', config);
+    assert.deepStrictEqual(sent, ['qlueLs/updateDefaultBackend']);
   });
 });

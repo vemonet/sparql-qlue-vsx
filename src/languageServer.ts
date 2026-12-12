@@ -49,6 +49,10 @@ export class SparqlLanguageServer {
   private _client: WasmLanguageClient | undefined;
   private _ready = false;
   private _pending: { endpoint: string; config: BackendConfig } | undefined;
+  /** Serialized config of each backend the server already knows, by endpoint URL. */
+  private _registered = new Map<string, string>();
+  /** Endpoint the server currently uses as default backend. */
+  private _active: string | undefined;
 
   /** Initialise the WASM module and start the LSP client. */
   async start(context: vscode.ExtensionContext): Promise<void> {
@@ -162,16 +166,28 @@ export class SparqlLanguageServer {
       this._pending = { endpoint, config };
       return;
     }
-    // A request since qlue-ls 3.11.1: rejects if the prefix map or query templates fail to load
-    await this._client?.sendRequest('qlueLs/addBackend', {
-      name: endpoint,
-      url: endpoint,
-      default: true,
-      engine: config.engine,
-      prefixMap: config.prefixMap,
-      queries: config.queries,
-    });
-    await this._client?.sendNotification('qlueLs/updateDefaultBackend', { backendName: endpoint });
+    if (!this._client) {
+      return;
+    }
+    // Called on every editor switch, document edit and query execution:
+    // only talk to the server when the backend config or the active endpoint changed
+    const serialized = JSON.stringify([config.engine, config.prefixMap, config.queries]);
+    if (this._registered.get(endpoint) !== serialized) {
+      // A request since qlue-ls 3.11.1: rejects if the prefix map or query templates fail to load
+      await this._client.sendRequest('qlueLs/addBackend', {
+        name: endpoint,
+        url: endpoint,
+        default: true,
+        engine: config.engine,
+        prefixMap: config.prefixMap,
+        queries: config.queries,
+      });
+      this._registered.set(endpoint, serialized);
+    } else if (this._active === endpoint) {
+      return;
+    }
+    await this._client.sendNotification('qlueLs/updateDefaultBackend', { backendName: endpoint });
+    this._active = endpoint;
   }
 
   /** Push updated settings to the language server. */
