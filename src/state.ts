@@ -45,7 +45,14 @@ export class ExtensionState {
   // ── Global state ────────────────────────────────────────────────────────────
 
   getBackends(): Record<string, BackendConfig> {
-    return this.ctx.globalState.get<Record<string, BackendConfig>>('sparql-qlue.endpointBackends') ?? {};
+    const backends = this.ctx.globalState.get<Record<string, BackendConfig>>('sparql-qlue.endpointBackends') ?? {};
+    // Backends saved with an older qlue-ls keep their copy of the query templates
+    for (const backend of Object.values(backends)) {
+      for (const [name, query] of Object.entries(backend.queries ?? {})) {
+        backend.queries[name] = migrateQueryVariables(query);
+      }
+    }
+    return backends;
   }
 
   async setBackends(backends: Record<string, BackendConfig>): Promise<void> {
@@ -97,6 +104,15 @@ export interface BackendConfig {
   queries: Record<string, string>;
   examples?: SparqlExample[];
   classSchemas?: ClassSchema[];
+}
+
+/** Rename the `?qlue_ls_*` template variables used before qlue-ls 3.1.0 to the current `?qls_*` names.
+ * The old alias held the rdfs:comment (now the description) and the old score is now the count. */
+export function migrateQueryVariables(query: string): string {
+  return query
+    .replace(/\?qlue_ls_alias\b/g, '?qls_description')
+    .replace(/\?qlue_ls_score\b/g, '?qls_count')
+    .replace(/\?qlue_ls_/g, '?qls_');
 }
 
 export function defaultBackendConfig(): BackendConfig {

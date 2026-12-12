@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { DEFAULT_COMPLETION_QUERIES, migrateQueryVariables } from '../state';
 import { findEndpointUrl, getNonce } from '../utils';
 
 suite('findEndpointUrl', () => {
@@ -115,5 +116,22 @@ suite('getNonce', () => {
 
   test('returns a different value each time', () => {
     assert.notStrictEqual(getNonce(), getNonce());
+  });
+});
+
+suite('migrateQueryVariables', () => {
+  test('renames the qlue_ls_ template variables to the current qls_ names', () => {
+    assert.strictEqual(
+      migrateQueryVariables(
+        'SELECT ?qlue_ls_entity (SAMPLE(?l) AS ?qlue_ls_label) (SAMPLE(?c) AS ?qlue_ls_alias) ?qlue_ls_score WHERE {}',
+      ),
+      'SELECT ?qls_entity (SAMPLE(?l) AS ?qls_label) (SAMPLE(?c) AS ?qls_description) ?qls_count WHERE {}',
+    );
+  });
+
+  test('leaves current templates unchanged', () => {
+    for (const query of Object.values(DEFAULT_COMPLETION_QUERIES)) {
+      assert.strictEqual(migrateQueryVariables(query), query);
+    }
   });
 });

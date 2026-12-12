@@ -162,7 +162,8 @@ export class SparqlLanguageServer {
       this._pending = { endpoint, config };
       return;
     }
-    await this._client?.sendNotification('qlueLs/addBackend', {
+    // A request since qlue-ls 3.11.1: rejects if the prefix map or query templates fail to load
+    await this._client?.sendRequest('qlueLs/addBackend', {
       name: endpoint,
       url: endpoint,
       default: true,
