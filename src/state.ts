@@ -207,110 +207,123 @@ export const DEFAULT_ENDPOINTS: string[] = [
   'https://data.europa.eu/sparql',
 ];
 
+const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
+const RDFS = 'http://www.w3.org/2000/01/rdf-schema#';
+const OWL = 'http://www.w3.org/2002/07/owl#';
+/** Rows read by a sampled source: keeps it fast on large endpoints, and exact on smaller results. */
+const SAMPLE_ROWS = 100000;
+/** Smaller sample for the fallback templates, which have to answer on slow endpoints too. */
+const FALLBACK_SAMPLE_ROWS = 10000;
+/** Schema terms read by a declared source. */
+const DECLARED_TERMS = 1000;
+
+// Notes on the generic templates below, checked against all DEFAULT_ENDPOINTS:
+// - No PREFIX declarations: some endpoints reject a prefix declared twice, and
+//   "prefix_declarations" already holds the prefixes declared in the document.
+// - Labels, descriptions and counts go through STR(): Virtuoso returns typed literals
+//   with the "typed-literal" type, which qlue-ls fails to parse.
+// - Counts use COUNT(?qls_entity) on a single triple pattern, the form engines like QLever optimize.
+
+// ── Candidate sources: each binds ?qls_entity and its number of uses ?k ──────
+
+/** Uses of each ?qls_entity matching the pattern, over the whole endpoint. */
+const exact = (pattern: string) =>
+  `{ SELECT ?qls_entity (COUNT(?qls_entity) AS ?k) WHERE { ${pattern} } GROUP BY ?qls_entity }`;
+
+/** Uses of each ?qls_entity in the first matches of the pattern. */
+const sampled = (pattern: string, rows = SAMPLE_ROWS, counted = '?qls_entity', vars = '?qls_entity') =>
+  `{ SELECT ?qls_entity (COUNT(${counted}) AS ?k) WHERE {
+        { SELECT ${vars} WHERE { ${pattern} } LIMIT ${rows} }
+      } GROUP BY ?qls_entity }`;
+
+/** Terms declared with one of the given types in the schema, cheap to list on any endpoint.
+ * Bounded because some endpoints declare whole ontologies (Wikidata properties, ChEBI classes). */
+const declared = (types: string[]) =>
+  `{ SELECT ?qls_entity (0 AS ?k) WHERE { VALUES ?type { ${types.map((t) => `<${t}>`).join(' ')} } ?qls_entity a ?type } LIMIT ${DECLARED_TERMS} }`;
+
+/** Merge candidate sources. The final empty source keeps a UNION in every query: without one,
+ * Virtuoso pushes the search term filter into the triple scan, then ignores it or times out. */
+const candidates = (sources: string) =>
+  `{ SELECT ?qls_entity (MAX(?k) AS ?n) WHERE {
+      ${sources}
+      UNION
+      { SELECT ?qls_entity (0 AS ?k) WHERE { ?qls_entity a <urn:sparql-qlue:none> } }
+    } GROUP BY ?qls_entity }`;
+
+/** Add label and description to the candidates, keep those matching the search term, most used first. */
+const describeAndRank = (sources: string) => `{% include "prefix_declarations" %}
+SELECT ?qls_entity (STR(SAMPLE(?label)) AS ?qls_label) (STR(SAMPLE(?comment)) AS ?qls_description) (STR(?n) AS ?qls_count) WHERE {
+  ${candidates(sources)}
+  {% if search_term_uncompressed %}
+  FILTER(STRSTARTS(STR(?qls_entity), "{{ search_term_uncompressed }}"))
+  {% endif %}
+  OPTIONAL { ?qls_entity <${RDFS}label> ?label }
+  OPTIONAL { ?qls_entity <${RDFS}comment> ?comment }
+  {% if search_term_uncompressed %}
+  {% elif search_term %}
+  {# A prefix not declared in the document is not expanded: search for the local name #}
+  {% set term = search_term | split(pat=":") | last %}
+  FILTER(REGEX(STR(?qls_entity), "{{ term }}[^/#:]*$", "i") || REGEX(STR(?label), "{{ term }}", "i"))
+  {% endif %}
+} GROUP BY ?qls_entity ?n ORDER BY DESC(?n)
+LIMIT {{ limit }} OFFSET {{ offset }}`;
+
+/** Generic completion and hover query templates, used for endpoints without a specific configuration.
+ *
+ * qlue-ls runs the context sensitive and insensitive templates together, and uses the insensitive
+ * result when the sensitive query fails or times out. The sensitive templates are therefore precise,
+ * and the insensitive ones only use sources that answer quickly on any endpoint.
+ */
 export const DEFAULT_COMPLETION_QUERIES: Record<string, string> = {
+  // Entities whose label starts with the search term, or whose IRI starts with the typed prefixed name
   subjectCompletion: `{% include "prefix_declarations" %}
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?qls_entity (SAMPLE(?label) AS ?qls_label) (SAMPLE(?comment) AS ?qls_description) (COUNT(?qls_entity) AS ?qls_count) WHERE {
-  ?qls_entity a ?type ; rdfs:label ?label .
-  OPTIONAL { ?qls_entity rdfs:comment ?comment }
-  {% if search_term_uncompressed %}
-  FILTER (REGEX(STR(?qls_entity), "^{{ search_term_uncompressed }}"))
-  {% elif search_term %}
-  FILTER REGEX(?label, "^{{ search_term }}")
-  {% endif %}
-} GROUP BY ?qls_entity ORDER BY DESC(?qls_count)
-LIMIT {{ limit }} OFFSET {{ offset }}`,
-
-  predicateCompletionContextInsensitive: `{% include "prefix_declarations" %}
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?qls_entity (SAMPLE(?label) AS ?qls_label) (SAMPLE(?alias) AS ?qls_description) ?qls_count WHERE {
-  { SELECT ?qls_entity (COUNT(?qls_entity) AS ?qls_count) WHERE
-    {
-      {{ local_context }}
-    } GROUP BY ?qls_entity
-  }
-  {% if search_term_uncompressed %}
-  FILTER (REGEX(STR(?qls_entity), "^{{ search_term_uncompressed }}"))
-  {% elif search_term %}
-  FILTER REGEX(STR(?qls_entity), "{{ search_term }}", "i")
-  {% endif %}
-  OPTIONAL { ?qls_entity rdfs:label ?label }
-  OPTIONAL { ?qls_entity rdfs:comment ?alias }
-} GROUP BY ?qls_entity ?qls_count ORDER BY DESC(?qls_count)
-LIMIT {{ limit }} OFFSET {{ offset }}`,
-
-  predicateCompletionContextSensitive: `{% include "prefix_declarations" %}
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?qls_entity (SAMPLE(?qls_label_or_null) AS ?qls_label) (SAMPLE(?alias) AS ?qls_description) ?qls_count WHERE {
+SELECT ?qls_entity (STR(SAMPLE(?label)) AS ?qls_label) (STR(SAMPLE(?comment)) AS ?qls_description) WHERE {
   {
-    SELECT ?qls_entity (
-      {% if subject is variable and context %}
-      COUNT(DISTINCT {{ subject }})
-      {% else %}
-      COUNT(?qls_entity)
+    SELECT ?qls_entity ?label WHERE {
+      ?qls_entity <${RDFS}label> ?label .
+      {# Prefix REGEX on the bare variable is the form QLever answers from its index #}
+      {% if search_term_uncompressed %}
+      FILTER(REGEX(STR(?qls_entity), "^{{ search_term_uncompressed }}"))
+      {% elif search_term %}
+      FILTER(REGEX(?label, "^{{ search_term }}"))
       {% endif %}
-      AS ?qls_count) WHERE {
-      {% if subject is variable and context %}
-      {{ context }} {{ local_context }}
+    } LIMIT {{ limit }} OFFSET {{ offset }}
+  }
+  OPTIONAL { ?qls_entity <${RDFS}comment> ?comment }
+} GROUP BY ?qls_entity`,
+
+  // Predicates of the entities matching the query so far, ranked by the number of entities using them
+  predicateCompletionContextSensitive: describeAndRank(`{% if subject is variable and context %}
+      ${sampled('{{ context }} {{ local_context }}', SAMPLE_ROWS, 'DISTINCT {{ subject }}', '{{ subject }} ?qls_entity')}
       {% else %}
-      {{ local_context }}
+      ${exact('{{ local_context }}')}
+      {% endif %}`),
+
+  predicateCompletionContextInsensitive: describeAndRank(`{% if subject is variable %}
+      ${declared([`${RDF}Property`, `${OWL}ObjectProperty`, `${OWL}DatatypeProperty`, `${OWL}AnnotationProperty`])}
+      UNION
       {% endif %}
-    } GROUP BY ?qls_entity
-  }
-  OPTIONAL { ?qls_entity rdfs:label ?qls_label_or_null }
-  BIND (COALESCE(?qls_label_or_null, STR(?qls_entity)) AS ?label)
-  OPTIONAL { ?qls_entity rdfs:comment ?alias }
-  {% if search_term_uncompressed %}
-  FILTER (REGEX(STR(?qls_entity), "^{{ search_term_uncompressed }}"))
-  {% elif search_term %}
-  FILTER REGEX(STR(?label), "{{ search_term }}", "i")
-  {% endif %}
-} GROUP BY ?qls_entity ?qls_count ORDER BY DESC(?qls_count)
-LIMIT {{ limit }} OFFSET {{ offset }}`,
+      ${sampled('{{ local_context }}', FALLBACK_SAMPLE_ROWS)}`),
 
-  objectCompletionContextInsensitive: `{% include "prefix_declarations" %}
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?qls_entity (SAMPLE(?name) AS ?qls_label) (SAMPLE(?alias) AS ?qls_description) ?qls_count WHERE {
-  {
-    SELECT ?qls_entity (COUNT(?qls_entity) AS ?qls_count) WHERE {
-      {{ local_context }}
-    } GROUP BY ?qls_entity
-  }
-  OPTIONAL { ?qls_entity rdfs:label ?label }
-  OPTIONAL { ?qls_entity rdfs:comment ?alias }
-  BIND(COALESCE(?label, STR(?qls_entity)) AS ?name)
-  {% if search_term_uncompressed %}
-  FILTER (REGEX(STR(?qls_entity), "^{{ search_term_uncompressed }}"))
-  {% elif search_term %}
-  FILTER REGEX(?name, "^{{ search_term }}")
-  {% endif %}
-} GROUP BY ?qls_entity ?qls_count ORDER BY DESC(?qls_count)
-LIMIT {{ limit }} OFFSET {{ offset }}`,
+  // Objects used with the predicate, among the entities matching the query so far when there are some
+  objectCompletionContextSensitive: describeAndRank(`{% if context %}
+      ${sampled('{{ context }} {{ local_context }}')}
+      {% else %}
+      ${exact('{{ local_context }}')}
+      {% endif %}`),
 
-  objectCompletionContextSensitive: `{% include "prefix_declarations" %}
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?qls_entity (SAMPLE(?name) AS ?qls_label) (SAMPLE(?alias) AS ?qls_description) ?qls_count WHERE {
-  {
-    SELECT ?qls_entity (COUNT(?qls_entity) AS ?qls_count) WHERE {
-      {{ context }} {{ local_context }} .
-    } GROUP BY ?qls_entity
-  }
-  OPTIONAL { ?qls_entity rdfs:label ?label }
-  OPTIONAL { ?qls_entity rdfs:comment ?alias }
-  BIND(COALESCE(?label, STR(?qls_entity)) AS ?name)
-  {% if search_term_uncompressed %}
-  FILTER (REGEX(STR(?qls_entity), "^{{ search_term_uncompressed }}"))
-  {% elif search_term %}
-  FILTER REGEX(?name, "^{{ search_term }}")
-  {% endif %}
-} GROUP BY ?qls_entity ?qls_count ORDER BY DESC(?qls_count)
-LIMIT {{ limit }} OFFSET {{ offset }}`,
+  // Declared classes are only relevant when completing the object of rdf:type
+  objectCompletionContextInsensitive:
+    describeAndRank(`{% if " a " in local_context or "rdf:type" in local_context or "rdf-syntax-ns#type" in local_context %}
+      ${declared([`${OWL}Class`, `${RDFS}Class`])}
+      UNION
+      {% endif %}
+      ${sampled('{{ local_context }}', FALLBACK_SAMPLE_ROWS)}`),
 
   hover: `{% include "prefix_declarations" %}
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 SELECT ?qls_label WHERE {
-  OPTIONAL { {{ entity }} rdfs:label ?label }
-  OPTIONAL { {{ entity }} rdfs:comment ?comment }
+  OPTIONAL { {{ entity }} <${RDFS}label> ?label }
+  OPTIONAL { {{ entity }} <${RDFS}comment> ?comment }
   BIND (
     IF(BOUND(?label) && BOUND(?comment),
       CONCAT(STR(?label), ": ", STR(?comment)),
