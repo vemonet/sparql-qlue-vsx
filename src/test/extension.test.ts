@@ -117,6 +117,8 @@ function itemLabel(item: vscode.CompletionItem): string {
 suite('Extension LSP language features', function () {
   // Increase suite timeout to accommodate UniProt indexing (prefix/class/example fetching)
   this.timeout(120000);
+  // These tests query the live UniProt endpoint: retry instead of failing on a network blip
+  this.retries(2);
 
   suiteSetup(async function () {
     this.timeout(120000);
@@ -208,6 +210,7 @@ suite('Extension LSP language features', function () {
 
 suite('Extension execute query', function () {
   this.timeout(30000);
+  this.retries(2);
 
   suiteSetup(async function () {
     this.timeout(30000);

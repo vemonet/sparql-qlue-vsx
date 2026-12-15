@@ -44,6 +44,13 @@
   },
   "main": "./dist/extension.js",
   "browser": "./dist/extension.browser.js",
+  "files": [
+    "dist",
+    "docs/icon.png",
+    "language-configuration.json",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
   "contributes": {
     "languages": [
       {
@@ -417,6 +424,7 @@
     "test": "vscode-test",
     "prepare": "husky",
     "upgrade": "npx npm-check-updates -u --reject @types/vscode",
+    "preversion": "npm test",
     "changelog": "git cliff -o CHANGELOG.md --tag v$(npm pkg get version | tr -d \\\")",
     "version": "npm run package && npm run changelog && git add CHANGELOG.md",
     "postversion": "git push origin v$(npm pkg get version | tr -d \\\") && npm-run-all -p publish:*",
@@ -426,7 +434,7 @@
   "devDependencies": {
     "@types/mocha": "^10.0.10",
     "@types/node": "25.x",
-    "@types/vscode": "^1.100.0",
+    "@types/vscode": "~1.100.0",
     "@vscode/test-cli": "^0.0.16",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^3.9.1",

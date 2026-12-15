@@ -40,7 +40,7 @@ npm version patch
 
 > [!NOTE]
 >
-> This will automatically update the changelog, create a git tag, package, and publish.
+> This will automatically run the tests, update the changelog, create a git tag, package, and publish.
 
 > [!IMPORTANT]
 >
