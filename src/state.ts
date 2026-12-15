@@ -68,9 +68,6 @@ export class ExtensionState {
   }
 }
 
-/** Endpoint picked in the query panel for each open file, by URI. In memory only, removed when the file closes. */
-export const fileEndpoints = new Map<string, string>();
-
 // ── Backend configuration ────────────────────────────────────────────────────
 
 export interface SparqlExample {

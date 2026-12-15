@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { SparqlQueryPanel, detectQueryType } from '../panels/queryPanel';
+import { localEndpoint } from '../localEndpoint';
 
 // ── Minimal in-memory ExtensionContext mock ───────────────────────────────────
 
@@ -146,5 +147,48 @@ suite('SparqlQueryPanel endpoint list', () => {
     const customIdx = endpoints.indexOf(customUrl);
     const defaultIdx = endpoints.indexOf('https://sparql.uniprot.org/sparql');
     assert.ok(customIdx < defaultIdx, 'user-saved endpoint should precede defaults');
+  });
+});
+
+// ── SparqlQueryPanel run button ──────────────────────────────────────────────
+
+suite('SparqlQueryPanel run button', () => {
+  const originalQuery = localEndpoint.query;
+  let executed: string[];
+  let p: any;
+
+  /** Simulate a click on the run button of the panel, against the local store. */
+  const clickRun = () => p.handleMessage({ type: 'executeQuery', query: 'STALE', endpoint: localEndpoint.url });
+
+  const openQuery = async (content: string) =>
+    vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'sparql', content }));
+
+  setup(() => {
+    executed = [];
+    p = asAny(new SparqlQueryPanel(makeMockContext()));
+    // Record the queries reaching the local store instead of running them
+    localEndpoint.query = (query) => {
+      executed.push(query);
+      return { ok: false, status: 500, headers: { get: () => null }, text: async () => '' };
+    };
+  });
+
+  teardown(async () => {
+    localEndpoint.query = originalQuery;
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+  });
+
+  test('runs the query file focused in the editor, after switching files', async () => {
+    await openQuery('SELECT ?first WHERE {}');
+    await clickRun();
+    await openQuery('SELECT ?second WHERE {}');
+    await clickRun();
+    assert.deepStrictEqual(executed, ['SELECT ?first WHERE {}', 'SELECT ?second WHERE {}']);
+  });
+
+  test('runs the last query sent to the panel when no query file is focused', async () => {
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'json', content: '{}' }));
+    await clickRun();
+    assert.deepStrictEqual(executed, ['STALE']);
   });
 });

@@ -536,10 +536,6 @@
           showStatus('Please enter a SPARQL endpoint URL.', 'error');
           return;
         }
-        if (!currentQuery.trim()) {
-          showStatus('No query to execute. Open a .rq or .sparql file.', 'error');
-          return;
-        }
         executeBtn.disabled = false;
         // showStatus("Executing query...", "info");
         setExecuting(true);
@@ -565,7 +561,8 @@
         switch (msg.type) {
           case 'update':
             currentQuery = msg.query || '';
-            endpointInput.value = msg.endpoint || '';
+            // A file without declared endpoint keeps the one in the input
+            if (msg.endpoint) endpointInput.value = msg.endpoint;
             fileEndpoint = msg.endpoint || '';
             clearStatus();
             if (msg.autoExecute) {

@@ -44,7 +44,7 @@ This extension uses the [Qlue-ls](https://github.com/qlever-dev/qlue-ls) languag
 
 Run the opened query file with **Ctrl+Enter** / **Cmd+Enter**, the **▶** file header button, or **right-click → Execute SPARQL Query**
 
-The endpoint URL is automatically resolved from a `#+ endpoint: <url>` comment in the file, or from an `endpoint.txt` file in the same directory or any parent up to the workspace root. It can also be changed in a text input in the UI, for as long as the file stays open.
+The endpoint URL is automatically resolved from a `#+ endpoint: <url>` comment in the file, or from an `endpoint.txt` file in the same directory or any parent up to the workspace root. It can also be changed in a text input in the UI.
 
 You can add RDF files (e.g. `.ttl`, `.trig`, `.jsonld`, etc) to a local embedded [oxigraph](https://github.com/oxigraph/oxigraph) SPARQL endpoint by right clicking RDF files in the explorer. Then execute the queries against this embedded endpoint using the `local://sparql-endpoint` URL.
 

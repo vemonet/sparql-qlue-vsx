@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { getNonce, querySparql } from '../utils';
-import { ExtensionState, DEFAULT_ENDPOINTS, BackendConfig, fileEndpoints } from '../state';
+import { ExtensionState, DEFAULT_ENDPOINTS, BackendConfig } from '../state';
 import { localEndpoint } from '../localEndpoint';
 
 export class SparqlQueryPanel implements vscode.WebviewViewProvider {
@@ -11,9 +11,6 @@ export class SparqlQueryPanel implements vscode.WebviewViewProvider {
   private pendingQuery: string | undefined;
   private pendingEndpoint: string | undefined;
   private pendingAutoExecute = false;
-  private pendingFileUri: string | undefined;
-  /** URI string of the .rq file currently shown in the panel. */
-  private currentFileUri: string | undefined;
 
   /** Called whenever the user executes a query against a new endpoint URL. */
   public onEndpointChange?: (url: string) => Promise<void>;
@@ -76,17 +73,14 @@ export class SparqlQueryPanel implements vscode.WebviewViewProvider {
       this.pendingQuery = undefined;
       this.pendingEndpoint = undefined;
       this.pendingAutoExecute = false;
-      this.currentFileUri = this.pendingFileUri;
-      this.pendingFileUri = undefined;
       setTimeout(() => {
         webviewView.webview.postMessage({ type: 'update', query, endpoint, autoExecute });
       }, 300);
     }
   }
 
-  show(query: string, endpoint: string, autoExecute = false, fileUri?: string) {
+  show(query: string, endpoint: string, autoExecute = false) {
     if (this.view) {
-      this.currentFileUri = fileUri;
       this.view.show(true);
       this.view.webview.postMessage({ type: 'setEndpoints', endpoints: this.getSavedEndpoints() });
       this.view.webview.postMessage({ type: 'update', query, endpoint, autoExecute });
@@ -94,7 +88,6 @@ export class SparqlQueryPanel implements vscode.WebviewViewProvider {
       this.pendingQuery = query;
       this.pendingEndpoint = endpoint;
       this.pendingAutoExecute = autoExecute;
-      this.pendingFileUri = fileUri;
       vscode.commands.executeCommand(`${SparqlQueryPanel.viewId}.focus`);
     }
   }
@@ -132,7 +125,8 @@ export class SparqlQueryPanel implements vscode.WebviewViewProvider {
       if (!endpoint) {
         return;
       }
-      if (!this.currentFileUri) {
+      const doc = activeQueryDocument();
+      if (!doc) {
         this.view?.webview.postMessage({
           type: 'error',
           message: 'No query file is currently open.',
@@ -140,8 +134,7 @@ export class SparqlQueryPanel implements vscode.WebviewViewProvider {
         return;
       }
       try {
-        const uri = vscode.Uri.parse(this.currentFileUri);
-        const doc = await vscode.workspace.openTextDocument(uri);
+        const uri = doc.uri;
         const text = doc.getText();
         const endpointLineRegex = /^#\+\s*endpoint\s*:.*$/m;
         const newLine = `#+ endpoint: ${endpoint}`;
@@ -174,16 +167,8 @@ export class SparqlQueryPanel implements vscode.WebviewViewProvider {
     }
     if (msg.type === 'executeQuery') {
       const { endpoint } = msg;
-      // Always read the live document text so edits made since the last debounce are picked up
-      let query = msg.query;
-      if (this.currentFileUri) {
-        try {
-          const doc = await vscode.workspace.openTextDocument(vscode.Uri.parse(this.currentFileUri));
-          query = doc.getText();
-        } catch {
-          // fall back to the query the webview sent
-        }
-      }
+      // Run the query file focused in the editor, else the last query sent to the panel
+      const query = activeQueryDocument()?.getText() ?? msg.query;
       if (!endpoint) {
         this.view?.webview.postMessage({
           type: 'error',
@@ -194,7 +179,7 @@ export class SparqlQueryPanel implements vscode.WebviewViewProvider {
       if (!query.trim()) {
         this.view?.webview.postMessage({
           type: 'error',
-          message: 'Query is empty.',
+          message: 'No query to execute. Open a .rq or .sparql file.',
         });
         return;
       }
@@ -232,12 +217,8 @@ export class SparqlQueryPanel implements vscode.WebviewViewProvider {
         }
         const contentType = response.headers.get('content-type') ?? '';
         const responseText = await response.text();
-        // Do not persist the local store endpoint to saved list or file overrides
         if (endpoint !== localEndpoint.url) {
           await this.saveEndpoint(endpoint);
-          if (this.currentFileUri) {
-            fileEndpoints.set(this.currentFileUri, endpoint);
-          }
         }
         this.view?.webview.postMessage({ type: 'setEndpoints', endpoints: this.getSavedEndpoints() });
         // Build merged prefix map: backend prefixes + query-declared prefixes (query wins)
@@ -293,6 +274,12 @@ export class SparqlQueryPanel implements vscode.WebviewViewProvider {
   dispose() {
     this.view = undefined;
   }
+}
+
+/** The SPARQL document of the active editor. It stays the active one while the panel has focus. */
+function activeQueryDocument(): vscode.TextDocument | undefined {
+  const doc = vscode.window.activeTextEditor?.document;
+  return doc?.languageId === 'sparql' ? doc : undefined;
 }
 
 export function detectQueryType(query: string): string {
