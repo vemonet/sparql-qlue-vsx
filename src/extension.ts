@@ -339,8 +339,7 @@ export async function activate(context: vscode.ExtensionContext) {
           { location: vscode.ProgressLocation.Notification, title: 'Fetching examples…', cancellable: false },
           async () => {
             const timeoutMs = (state.getSettings().completion as Record<string, unknown> | undefined)?.timeoutMs as
-              | number
-              | undefined;
+              number | undefined;
             const fetched = await fetchEndpointExamples(endpointUrl, timeoutMs);
             if (fetched.length > 0) {
               const backend = backends[endpointUrl];

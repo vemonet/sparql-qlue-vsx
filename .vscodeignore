@@ -13,3 +13,12 @@ vsc-extension-quickstart.md
 **/*.ts
 **/.vscode-test.*
 .env
+.claude/**
+.github/**
+.husky/**
+.vscode-test-data/**
+TODO.md
+CONTRIBUTING.md
+cliff.toml
+docs/*.rq
+docs/screenshot*.png

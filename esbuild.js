@@ -91,6 +91,10 @@ const copyWasmPlugin = {
 };
 
 async function main() {
+  // Start release builds from an empty dist/, so files left by older builds are not packaged
+  if (production) {
+    fs.rmSync(path.join(__dirname, 'dist'), { recursive: true, force: true });
+  }
   const ctx = await esbuild.context({
     entryPoints: ['src/extension.ts'],
     bundle: true,
