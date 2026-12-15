@@ -1,5 +1,28 @@
 # 📜 Changelog
 
+## [0.0.12](https://github.com/vemonet/sparql-qlue-vsx/compare/v0.0.11..v0.0.12) - 2026-12-15
+
+### ⚙️ Continuous Integration
+
+- Run CI on pull requests, test before release, whitelist packaged files - ([5aeef3b](https://github.com/vemonet/sparql-qlue-vsx/commit/5aeef3b82db4d59d59208203d6036165a7bbc981))
+
+### 🐛 Bug Fixes
+
+- No error notification for hover or completion without endpoint, or hover in UPDATE queries - ([f3904e9](https://github.com/vemonet/sparql-qlue-vsx/commit/f3904e969294c54aa78cff6afc112c3712c4fd57))
+
+### 📚 Documentation
+
+- Update qlue-ls github URL - ([d5195ab](https://github.com/vemonet/sparql-qlue-vsx/commit/d5195abda58117c4f5b5e8d3322c4a63c679197f))
+
+### 🚜 Refactor
+
+- Keep the endpoint picked in the query panel only while its file is open - ([3140475](https://github.com/vemonet/sparql-qlue-vsx/commit/31404758604498720201e506f00d8e47c717c658))
+- The query panel runs the focused query file, drop per-file endpoints - ([94cfcf8](https://github.com/vemonet/sparql-qlue-vsx/commit/94cfcf8413a0acc23e38a769cfbf6510a9d5931a))
+
+### 🛠️ Miscellaneous Tasks
+
+- Update dependencies, stop packaging dev files and stale build output - ([d6ee62c](https://github.com/vemonet/sparql-qlue-vsx/commit/d6ee62c3fbd09974b717c84b47e81dce390bdeb9))
+
 ## [0.0.11](https://github.com/vemonet/sparql-qlue-vsx/compare/v0.0.10..v0.0.11) - 2026-12-12
 
 ### ⚙️ Continuous Integration
