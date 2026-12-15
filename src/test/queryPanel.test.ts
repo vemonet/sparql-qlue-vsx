@@ -6,7 +6,6 @@ import { SparqlQueryPanel, detectQueryType } from '../panels/queryPanel';
 
 function makeMockContext(): vscode.ExtensionContext {
   const globalStore = new Map<string, unknown>();
-  const workspaceStore = new Map<string, unknown>();
   return {
     globalState: {
       get: <T>(key: string) => globalStore.get(key) as T | undefined,
@@ -15,13 +14,6 @@ function makeMockContext(): vscode.ExtensionContext {
       },
       keys: () => [...globalStore.keys()],
       setKeysForSync: () => {},
-    },
-    workspaceState: {
-      get: <T>(key: string) => workspaceStore.get(key) as T | undefined,
-      update: async (key: string, value: unknown) => {
-        workspaceStore.set(key, value);
-      },
-      keys: () => [...workspaceStore.keys()],
     },
     subscriptions: [],
     extensionPath: '',

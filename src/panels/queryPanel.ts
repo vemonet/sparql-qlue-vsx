@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { getNonce, querySparql } from '../utils';
-import { ExtensionState, DEFAULT_ENDPOINTS, BackendConfig } from '../state';
+import { ExtensionState, DEFAULT_ENDPOINTS, BackendConfig, fileEndpoints } from '../state';
 import { localEndpoint } from '../localEndpoint';
 
 export class SparqlQueryPanel implements vscode.WebviewViewProvider {
@@ -236,10 +236,7 @@ export class SparqlQueryPanel implements vscode.WebviewViewProvider {
         if (endpoint !== localEndpoint.url) {
           await this.saveEndpoint(endpoint);
           if (this.currentFileUri) {
-            const overrides = this.state.getFileEndpoints();
-            if (overrides[this.currentFileUri] !== endpoint) {
-              await this.state.setFileEndpoints({ ...overrides, [this.currentFileUri]: endpoint });
-            }
+            fileEndpoints.set(this.currentFileUri, endpoint);
           }
         }
         this.view?.webview.postMessage({ type: 'setEndpoints', endpoints: this.getSavedEndpoints() });

@@ -9,7 +9,7 @@ import {
 } from './utils';
 import SettingsPanel from './panels/settingsPanel';
 import { SparqlLanguageServer } from './languageServer';
-import { DEFAULT_COMPLETION_QUERIES, ExtensionState, type BackendConfig } from './state';
+import { DEFAULT_COMPLETION_QUERIES, ExtensionState, fileEndpoints, type BackendConfig } from './state';
 import { SearchIndex, type SearchDoc } from './searchIndex';
 import { registerTools } from './tools';
 import { localEndpoint } from './localEndpoint';
@@ -98,11 +98,10 @@ function indexBackend(endpointUrl: string, backend: BackendConfig): void {
   searchIndex.add(endpointUrl, docs);
 }
 
-/** Returns the endpoint for a document, either saved override or discovered automatically.
+/** Returns the endpoint for a document, either picked in the query panel or discovered automatically.
  * Falls back to the local Oxigraph store if it is loaded and no other endpoint is found. */
 async function getDocEndpoint(document: vscode.TextDocument): Promise<string> {
-  const overrides = state?.getFileEndpoints() ?? {};
-  const endpoint = overrides[document.uri.toString()] ?? (await findEndpointUrl(document));
+  const endpoint = fileEndpoints.get(document.uri.toString()) ?? (await findEndpointUrl(document));
   if (!endpoint && localEndpoint.isLoaded()) {
     return localEndpoint.url;
   }
@@ -404,6 +403,11 @@ export async function activate(context: vscode.ExtensionContext) {
       queryPanel?.refreshEndpoints();
       vscode.window.showInformationMessage('Local SPARQL endpoint cleared.');
     }),
+  );
+
+  // The endpoint picked in the query panel only holds while the file is open
+  context.subscriptions.push(
+    vscode.workspace.onDidCloseTextDocument((document) => fileEndpoints.delete(document.uri.toString())),
   );
 
   context.subscriptions.push(

@@ -66,17 +66,10 @@ export class ExtensionState {
   async setSavedEndpoints(endpoints: string[]): Promise<void> {
     await this.ctx.globalState.update('sparql-qlue.savedEndpoints', endpoints);
   }
-
-  // ── Workspace state ──────────────────────────────────────────────────────────
-
-  getFileEndpoints(): Record<string, string> {
-    return this.ctx.workspaceState.get<Record<string, string>>('sparql-qlue.fileEndpoints') ?? {};
-  }
-
-  async setFileEndpoints(overrides: Record<string, string>): Promise<void> {
-    await this.ctx.workspaceState.update('sparql-qlue.fileEndpoints', overrides);
-  }
 }
+
+/** Endpoint picked in the query panel for each open file, by URI. In memory only, removed when the file closes. */
+export const fileEndpoints = new Map<string, string>();
 
 // ── Backend configuration ────────────────────────────────────────────────────
 
