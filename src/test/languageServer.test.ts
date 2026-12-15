@@ -31,12 +31,13 @@ suite('Language client passive request failures', () => {
     BaseLanguageClient.prototype.error = originalError;
   });
 
-  for (const [message, explanation] of [
-    ['Hover is currently only supported for Query operations', 'not supported in UPDATE operations'],
-    ['Could not determine backend for hover location', 'no endpoint could be resolved'],
-    ['hover query failed', 'server did not provide a more specific cause'],
-    ['HTTP 503 Service Unavailable', 'HTTP 503 Service Unavailable'],
-  ]) {
+  // Server message, explanation shown instead, and whether it raises a notification
+  for (const [message, explanation, notified] of [
+    ['Hover is currently only supported for Query operations', 'not supported in UPDATE operations', false],
+    ['Could not determine backend for hover location', 'no endpoint could be resolved', false],
+    ['hover query failed', 'server did not provide a more specific cause', true],
+    ['HTTP 503 Service Unavailable', 'HTTP 503 Service Unavailable', true],
+  ] as const) {
     test(`explains the failure and preserves the original error: ${message}`, () => {
       const error = new ResponseError(-32001, message);
       assert.throws(
@@ -46,7 +47,7 @@ suite('Language client passive request failures', () => {
       assert.strictEqual(reports.length, 1);
       assert.ok(reports[0].message.includes(explanation), reports[0].message);
       assert.strictEqual(reports[0].error, error);
-      assert.strictEqual(reports[0].showNotification, true);
+      assert.strictEqual(reports[0].showNotification, notified);
     });
   }
 

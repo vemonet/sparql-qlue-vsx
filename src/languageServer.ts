@@ -31,10 +31,13 @@ export class WasmLanguageClient extends BaseLanguageClient {
     if (request) {
       const feature = request[1] === 'textDocument/hover' ? 'hover' : 'completion';
       const detail = data instanceof Error ? data.message : String(data ?? 'Unknown error');
+      // The first two are expected states hit on every hover or keystroke, not failures: log them without notification
       if (detail === 'Hover is currently only supported for Query operations') {
         message = 'SPARQL hover is not supported in UPDATE operations such as DELETE/INSERT by Qlue-ls.';
+        showNotification = false;
       } else if (/could not determine backend/i.test(detail)) {
         message = `SPARQL ${feature}: no endpoint could be resolved for this location. Add a "#+ endpoint: <url>" comment, configure endpoint.txt, or select an endpoint in the query panel and execute the query.`;
+        showNotification = false;
       } else if (/^(hover|completion) query failed\.?$/i.test(detail)) {
         message = `SPARQL ${feature}: the endpoint lookup query failed. The server did not provide a more specific cause. Check the endpoint URL and availability; see the language server output for details.`;
       } else {
